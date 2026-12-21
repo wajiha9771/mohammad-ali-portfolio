@@ -372,7 +372,7 @@ delay: 0.1,
               Hi, I'm
             </p>
 
-           <h1 className="whitespace-nowrap text-5xl font-extrabold leading-[1.05] tracking-tight text-[#171717] sm:text-6xl xl:text-7xl">
+     <h1 className="text-[clamp(2.5rem,8vw,4.5rem)] font-extrabold leading-[1.05] tracking-tight text-[#171717] xl:text-7xl">
   Muhammad <span className="text-[#D9794E]">Ali.</span>
 </h1>
 
@@ -412,7 +412,7 @@ delay: 0.1,
             {/* Social links */}
             <div className="mt-8 flex items-center gap-3">
               <a
-                href="https://linkedin.com/in/muhammad-ali"
+                href="https://www.linkedin.com/in/muhammad-ali-1159b7177?"
                 target="_blank"
                 rel="noreferrer"
                 aria-label="LinkedIn"

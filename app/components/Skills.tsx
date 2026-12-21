@@ -155,7 +155,10 @@ function FloatingSkill({
 
 export default function Skills() {
   return (
-    <section id="skills" className="container pt-16 pb-24">
+<section
+  id="skills"
+  className="mx-auto w-full max-w-7xl overflow-hidden px-4 pt-12 pb-16 sm:px-6 sm:pt-16 sm:pb-24 lg:px-8"
+>
 
       {/* Heading */}
       <motion.div
@@ -169,10 +172,10 @@ export default function Skills() {
           My Expertise
         </span>
 
-        <h2 className="mt-4 text-4xl font-extrabold tracking-tight text-[#171717] md:text-5xl">
-          Skills &{" "}
-          <span className="text-[#D9794E]">Technologies</span>
-        </h2>
+       <h2 className="mt-4 text-3xl font-extrabold leading-tight tracking-tight text-[#171717] sm:text-4xl md:text-5xl">
+  Skills &{" "}
+  <span className="text-[#D9794E]">Technologies</span>
+</h2>
 
         <p className="mx-auto mt-5 max-w-2xl text-base leading-8 text-[#77727A]">
           A versatile technology stack for building scalable applications,
@@ -184,8 +187,9 @@ export default function Skills() {
       <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[1.2fr_0.8fr] lg:gap-16">
 
     
+
 {/* LEFT: Full Stack Architecture */}
-<div className="relative flex min-h-[520px] flex-col justify-center overflow-hidden rounded-[35px] bg-gradient-to-br from-[#EAE7E6] via-[#F8F6F5] to-[#DED9D8] px-5 py-12 sm:px-10">
+<div className="relative flex min-h-[520px] min-w-0 flex-col justify-center overflow-hidden rounded-[28px] bg-gradient-to-br from-[#EAE7E6] via-[#F8F6F5] to-[#DED9D8] px-4 py-8 sm:rounded-[35px] sm:px-10 sm:py-12">
 
   <div className="absolute -left-20 top-20 h-64 w-64 rounded-full bg-[#D9794E]/15 blur-[90px]" />
   <div className="absolute -right-16 bottom-10 h-64 w-64 rounded-full bg-white/80 blur-[80px]" />
@@ -194,7 +198,7 @@ export default function Skills() {
     <p className="text-xs font-bold uppercase tracking-[3px] text-[#D9794E]">
       System Architecture
     </p>
-    <h3 className="mt-2 text-2xl font-extrabold text-[#171717]">
+    <h3 className="mt-2 text-xl font-extrabold leading-snug text-[#171717] sm:text-2xl">
       The Full Stack,
       <span className="text-[#D9794E]"> Layer by Layer.</span>
     </h3>
@@ -301,7 +305,7 @@ export default function Skills() {
       >
         <div className="absolute left-0 top-0 h-full w-[4px] bg-[#D9794E] opacity-50 transition-all duration-300 group-hover:opacity-100" />
 
-        <div className="min-w-[105px] text-5xl font-black tracking-tight text-[#D9794E] md:text-6xl">
+        <div className="w-[85px] shrink-0 text-4xl font-black tracking-tight text-[#D9794E] sm:w-[105px] sm:text-5xl md:text-6xl">
           {item.number}
         </div>
 
@@ -380,7 +384,7 @@ export default function Skills() {
                   duration: 0.5,
                   delay: index * 0.08,
                 }}
-                className="rounded-[25px] border border-[#E8E3E1] bg-white/70 p-6 transition-all duration-500 hover:rounded-[30px] hover:border-[#D9794E] hover:shadow-[0_12px_35px_rgba(217,121,78,0.13)]"
+               className="min-w-0 rounded-[22px] border border-[#E8E3E1] bg-white/70 p-4 transition-all duration-500 hover:rounded-[30px] hover:border-[#D9794E] hover:shadow-[0_12px_35px_rgba(217,121,78,0.13)] sm:rounded-[25px] sm:p-6"
               >
                 <div className="mb-5 flex items-center gap-3">
                   <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F8E8DF] text-[#D9794E]">

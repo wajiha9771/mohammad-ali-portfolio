@@ -260,7 +260,7 @@ export default function Contact() {
   return (
     <section
       id="contact"
-      className="container overflow-hidden py-20"
+    className="mx-auto w-full max-w-7xl overflow-hidden px-4 py-16 sm:px-6 sm:py-20 lg:px-8"
     >
       {/* HEADING */}
       <div className="mb-14">
@@ -277,7 +277,7 @@ export default function Contact() {
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="text-4xl font-extrabold tracking-tight text-[#171717] sm:text-5xl"
+         className="text-3xl font-extrabold leading-tight tracking-tight text-[#171717] sm:text-5xl"
         >
           Let's Build Something{" "}
           <span className="text-[#D9794E]">
@@ -286,7 +286,7 @@ export default function Contact() {
         </motion.h2>
       </div>
 
-      <div className="grid items-center gap-12 lg:grid-cols-2">
+<div className="grid min-w-0 grid-cols-1 items-center gap-8 sm:gap-12 lg:grid-cols-2">
 
         {/* LEFT CONTENT */}
         <motion.div
@@ -313,7 +313,7 @@ export default function Contact() {
                   Email Address
                 </p>
 
-                <p className="text-sm font-semibold text-[#171717] sm:text-base">
+           <p className="break-all text-sm font-semibold text-[#171717] sm:text-base">
                   {email}
                 </p>
               </div>
@@ -388,13 +388,13 @@ export default function Contact() {
           whileInView={{ opacity: 1, scale: 1 }}
           viewport={{ once: true }}
           transition={{ duration: 0.8 }}
-          className="relative h-[380px] w-full sm:h-[460px]"
+         className="relative mx-auto h-[300px] w-full max-w-[480px] min-w-0 sm:h-[420px] lg:h-[460px]"
         >
           {/* SOFT ORANGE GLOW */}
           <div className="absolute inset-8 rounded-full bg-[#D9794E]/10 blur-3xl" />
 
           <Canvas
-            camera={{ position: [0, 0, 5.5], fov: 40 }}
+          camera={{ position: [0, 0, 6], fov: 45 }}
             dpr={[1, 2]}
           >
             <ContactScene />
