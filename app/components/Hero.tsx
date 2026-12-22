@@ -1,236 +1,266 @@
-
 "use client";
 
-import { useRef, useState } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
-import {
-  Environment,
-  Float,
-  ContactShadows,
-} from "@react-three/drei";
-import { motion } from "motion/react";
-import {
-  ArrowDown,
-  ArrowUpRight,
-  Mail,
-  Code2,
-} from "lucide-react";
-import * as THREE from "three";
+import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { motion, useReducedMotion } from "motion/react";
+import { ArrowDown, ArrowUpRight, Mail, Code2 } from "lucide-react";
 
-/* ---------------- 3D METALLIC SPHERE ---------------- */
+/* ---------------- DYNAMIC 3D SCENE ---------------- */
 
-function MetallicSphere() {
-  const sphereRef = useRef<THREE.Group>(null);
+type HeroSceneProps = {
+  onReady: () => void;
+};
 
-  useFrame((state, delta) => {
-    if (sphereRef.current) {
-      sphereRef.current.rotation.x += delta * 0.8;
-      sphereRef.current.rotation.y += delta * 0.25;
-    }
-  });
+const HeroScene = dynamic<HeroSceneProps>(() => import("./HeroScene"), {
+  ssr: false,
+  loading: () => null,
+});
 
-  return (
-    <Float speed={1.2} rotationIntensity={0.05} floatIntensity={0.2}>
-      <group ref={sphereRef} position={[0, 0.45, 0]}>
-        <mesh>
-          <icosahedronGeometry args={[1.18, 5]} />
-          <meshPhysicalMaterial
-            color="#9999A3"
-            metalness={1}
-            roughness={0.32}
-            clearcoat={1}
-            clearcoatRoughness={0.12}
-          />
-        </mesh>
+/* ---------------- TECH CARDS AS NEURAL NETWORK NODES ---------------- */
 
-        <mesh scale={1.006} rotation={[0.4, 0.7, 0.2]}>
-          <torusGeometry args={[0.83, 0.055, 16, 120]} />
-          <meshStandardMaterial
-            color="#383841"
-            metalness={1}
-            roughness={0.3}
-          />
-        </mesh>
+const techCards = [
+  { name: "JavaScript", x: 50, y: 6 },
+  { name: "TypeScript", x: 84, y: 18 },
+  { name: "React.js", x: 90, y: 42 },
+  { name: "Next.js", x: 82, y: 68 },
+  { name: "Node.js", x: 50, y: 92 },
+  { name: "Express.js", x: 18, y: 70 },
+  { name: "MongoDB", x: 10, y: 42 },
+  { name: "Tailwind CSS", x: 16, y: 18 },
+];
 
-        <mesh scale={1.008} rotation={[1.2, 0.3, 0.8]}>
-          <torusGeometry args={[0.96, 0.025, 16, 120]} />
-          <meshStandardMaterial
-            color="#D0D0D8"
-            metalness={1}
-            roughness={0.2}
-          />
-        </mesh>
+// centre of the metallic sphere in the same % space
+const CORE = { x: 50, y: 40 };
 
-        <mesh rotation={[1.05, 0.15, -0.38]}>
-          <torusGeometry args={[1.65, 0.035, 16, 160]} />
-          <meshStandardMaterial
-            color="#F5A17A"
-            metalness={0.9}
-            roughness={0.16}
-            emissive="#D9794E"
-            emissiveIntensity={0.65}
-          />
-        </mesh>
-
-        <mesh rotation={[0.85, 0.3, 0.45]}>
-          <torusGeometry args={[1.85, 0.018, 16, 160]} />
-          <meshStandardMaterial
-            color="#E5E2E8"
-            metalness={1}
-            roughness={0.15}
-          />
-        </mesh>
-
-        <mesh rotation={[1.3, 0.6, 0.15]}>
-          <torusGeometry args={[1.48, 0.012, 12, 120]} />
-          <meshStandardMaterial
-            color="#FFD0B8"
-            emissive="#D9794E"
-            emissiveIntensity={0.8}
-          />
-        </mesh>
-      </group>
-    </Float>
-  );
-}
-
-/* ---------------- FLOATING METALLIC BALLS ---------------- */
-
-function FloatingBalls() {
-  const balls = [
-    { position: [-1.8, 1.65, 0.2] as [number, number, number], size: 0.12 },
-    { position: [1.85, -0.45, 0.3] as [number, number, number], size: 0.13 },
-    { position: [-1.5, -0.9, 0.5] as [number, number, number], size: 0.07 },
-    { position: [0.1, 1.9, 0.4] as [number, number, number], size: 0.06 },
-    { position: [2.0, 0.65, 0.6] as [number, number, number], size: 0.09 },
-    { position: [2.1, -0.1, 0.4] as [number, number, number], size: 0.07 },
-    { position: [1.9, -1.45, 0.3] as [number, number, number], size: 0.10 },
-  ];
+function TechNetwork() {
+  const reduce = useReducedMotion();
 
   return (
-    <>
-      {balls.map((ball, index) => (
-        <Float
-          key={index}
-          speed={1.5 + index * 0.3}
-          floatIntensity={0.8}
-        >
-          <mesh position={ball.position}>
-            <sphereGeometry args={[ball.size, 32, 32]} />
-            <meshPhysicalMaterial
-              color="#C4C4CC"
-              metalness={1}
-              roughness={0.12}
-              clearcoat={1}
+    <div className="pointer-events-none absolute inset-0 z-10">
+      {/* Connection lines */}
+      <svg
+        className="absolute inset-0 h-full w-full"
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        {techCards.map((t, i) => {
+          const next = techCards[(i + 1) % techCards.length];
+          return (
+            <line
+              key={`ring-${t.name}`}
+              x1={t.x}
+              y1={t.y}
+              x2={next.x}
+              y2={next.y}
+              stroke="#B5B3C4"
+              strokeWidth="1"
+              strokeDasharray="3 5"
+              opacity="0.7"
+              vectorEffect="non-scaling-stroke"
             />
-          </mesh>
-        </Float>
+          );
+        })}
+
+        {techCards.map((t) => (
+          <line
+            key={`core-${t.name}`}
+            x1={CORE.x}
+            y1={CORE.y}
+            x2={t.x}
+            y2={t.y}
+            stroke="#8E8E9A"
+            strokeWidth="1.5"
+            opacity="0.6"
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
+      </svg>
+
+      {/* Signals travelling from the sphere to each card */}
+      {!reduce &&
+        techCards.map((t, i) => (
+          <motion.span
+            key={`pulse-${t.name}`}
+            className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#3A3A44] shadow-[0_0_10px_#3A3A44]"
+            initial={{ opacity: 0, scale: 0.6 }}
+            animate={{
+              opacity: [0, 1, 1, 0],
+              left: [`${CORE.x}%`, `${t.x}%`],
+              top: [`${CORE.y}%`, `${t.y}%`],
+              scale: [0.6, 1, 1, 0.6],
+            }}
+            transition={{
+              duration: 2.6,
+              repeat: Infinity,
+              repeatDelay: 1,
+              delay: 1 + i * 0.35,
+              ease: "easeInOut",
+              opacity: {
+                times: [0, 0.1, 0.9, 1],
+                duration: 2.6,
+                repeat: Infinity,
+                repeatDelay: 1,
+                delay: 1 + i * 0.35,
+              },
+            }}
+          />
+        ))}
+
+      {/* Cards */}
+      {techCards.map((t, i) => (
+        <div
+          key={t.name}
+          className="absolute -translate-x-1/2 -translate-y-1/2"
+          style={{ left: `${t.x}%`, top: `${t.y}%` }}
+        >
+          <motion.span
+            initial={{ opacity: 0, scale: 0.7 }}
+            animate={
+              reduce
+                ? { opacity: 1, scale: 1 }
+                : {
+                    opacity: 1,
+                    scale: 1,
+                    y: [0, -4, 0],
+                    boxShadow: [
+                      "0 0 0 0 rgba(90,90,102,0)",
+                      "0 0 0 0 rgba(90,90,102,0)",
+                      "0 0 0 7px rgba(90,90,102,0.25)",
+                      "0 0 0 0 rgba(90,90,102,0)",
+                    ],
+                  }
+            }
+            transition={{
+              opacity: { duration: 0.7, delay: 0.5 + i * 0.1 },
+              scale: { duration: 0.7, delay: 0.5 + i * 0.1 },
+              y: { duration: 4, repeat: Infinity, ease: "easeInOut" },
+              boxShadow: {
+                duration: 3.6,
+                times: [0, 0.7, 0.8, 1],
+                repeat: Infinity,
+                delay: 1 + i * 0.35,
+              },
+            }}
+            className="pointer-events-auto flex items-center gap-2 whitespace-nowrap rounded-xl border border-white/80 bg-white/80 px-3 py-2 text-xs font-semibold text-[#25232A] shadow-lg backdrop-blur-xl transition-colors duration-300 hover:border-[#D9794E] hover:text-[#D9794E]"
+          >
+            <span className="h-2 w-2 rounded-full bg-[#55555F]" />
+            {t.name}
+          </motion.span>
+        </div>
       ))}
-    </>
+    </div>
   );
 }
 
-/* ---------------- METALLIC PEDESTAL ---------------- */
+/* ---------------- NEURAL BACKGROUND (SUBTLE) ---------------- */
 
-function Pedestal() {
+function NeuralBackground() {
+  const ref = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const mouse = { x: -999, y: -999 };
+    let frame = 0;
+    let w = 0;
+    let h = 0;
+
+    const dots = Array.from({ length: 28 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      vx: (Math.random() - 0.5) * 0.0004,
+      vy: (Math.random() - 0.5) * 0.0004,
+    }));
+
+    const draw = (time: number) => {
+      ctx.clearRect(0, 0, w, h);
+
+      dots.forEach((d, i) => {
+        if (!still) {
+          d.x += d.vx;
+          d.y += d.vy;
+          if (d.x < 0 || d.x > 1) d.vx *= -1;
+          if (d.y < 0 || d.y > 1) d.vy *= -1;
+        }
+
+        const x = d.x * w;
+        const y = d.y * h;
+        const near = Math.hypot(x - mouse.x, y - mouse.y) < 140;
+
+        for (let j = i + 1; j < dots.length; j++) {
+          const o = dots[j];
+          const ox = o.x * w;
+          const oy = o.y * h;
+          const dist = Math.hypot(x - ox, y - oy);
+
+          if (dist > 160) continue;
+
+          const fade = 1 - dist / 160;
+
+          ctx.strokeStyle = `rgba(110,110,125,${fade * (near ? 0.45 : 0.14)})`;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(ox, oy);
+          ctx.stroke();
+
+          if ((i + j) % 8 === 0) {
+            const t = (time / 2200 + i * 0.13) % 1;
+            ctx.fillStyle = `rgba(58,58,68,${fade * 0.8})`;
+            ctx.beginPath();
+            ctx.arc(x + (ox - x) * t, y + (oy - y) * t, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.fillStyle = `rgba(110,110,125,${near ? 0.8 : 0.3})`;
+        ctx.beginPath();
+        ctx.arc(x, y, near ? 3.5 : 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      if (!still) frame = requestAnimationFrame(draw);
+    };
+
+    const resize = () => {
+      w = canvas.width = canvas.offsetWidth;
+      h = canvas.height = canvas.offsetHeight;
+      if (still) draw(0);
+    };
+
+    const move = (e: MouseEvent) => {
+      const box = canvas.getBoundingClientRect();
+      mouse.x = e.clientX - box.left;
+      mouse.y = e.clientY - box.top;
+    };
+
+    resize();
+    window.addEventListener("resize", resize);
+    window.addEventListener("mousemove", move);
+    if (!still) frame = requestAnimationFrame(draw);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("mousemove", move);
+    };
+  }, []);
+
   return (
-    <group position={[0, -1.42, 0]}>
-      <mesh position={[0, 0.16, 0]}>
-        <cylinderGeometry args={[1.15, 1.15, 0.12, 96]} />
-        <meshPhysicalMaterial
-          color="#B8B8C2"
-          metalness={0.95}
-          roughness={0.2}
-          clearcoat={1}
-        />
-      </mesh>
-
-      <mesh position={[0, 0.085, 0]}>
-        <torusGeometry args={[1.14, 0.025, 16, 100]} />
-        <meshStandardMaterial
-          color="#F5A17A"
-          emissive="#D9794E"
-          emissiveIntensity={1.1}
-        />
-      </mesh>
-
-      <mesh position={[0, -0.02, 0]}>
-        <cylinderGeometry args={[0.88, 0.95, 0.2, 96]} />
-        <meshPhysicalMaterial
-          color="#92929D"
-          metalness={1}
-          roughness={0.22}
-          clearcoat={1}
-        />
-      </mesh>
-
-      <mesh position={[0, -0.16, 0]}>
-        <cylinderGeometry args={[1.22, 1.3, 0.08, 96]} />
-        <meshPhysicalMaterial
-          color="#D5D3DB"
-          metalness={0.9}
-          roughness={0.2}
-        />
-      </mesh>
-
-      <mesh position={[0, -0.205, 0]}>
-        <torusGeometry args={[1.24, 0.018, 12, 100]} />
-        <meshStandardMaterial
-          color="#F4B18F"
-          emissive="#D9794E"
-          emissiveIntensity={0.8}
-        />
-      </mesh>
-    </group>
-  );
-}
-
-/* ---------------- 3D SCENE ---------------- */
-
-function HeroScene({ onReady }: { onReady: () => void }) {
-  return (
-    <Canvas
-      onCreated={onReady}
-      camera={{ position: [0, 0, 7], fov: 38 }}
-      dpr={[1, 1.7]}
-      gl={{ antialias: true, alpha: true }}
-    >
-      <ambientLight intensity={1.5} />
-
-      <directionalLight position={[4, 5, 5]} intensity={3} />
-
-      <pointLight
-        position={[-3, 2, 3]}
-        intensity={35}
-        color="#F5B18E"
-      />
-
-      <pointLight
-        position={[3, -1, 2]}
-        intensity={20}
-        color="#FFFFFF"
-      />
-
-      <Environment preset="studio" />
-
-      <MetallicSphere />
-      <FloatingBalls />
-      <Pedestal />
-
-      <ContactShadows
-        position={[0, -1.95, 0]}
-        opacity={0.28}
-        scale={5}
-        blur={2.5}
-      />
-    </Canvas>
+    <canvas
+      ref={ref}
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 z-0 h-full w-full"
+    />
   );
 }
 
 /* ---------------- SKILLS TICKER ---------------- */
 
 const skills = [
-  // Frontend
   "React.js",
   "Next.js",
   "Angular",
@@ -246,8 +276,6 @@ const skills = [
   "Redux",
   "React Query",
   "Context API",
-
-  // Backend
   "Node.js",
   "Express.js",
   "Django",
@@ -257,16 +285,12 @@ const skills = [
   "OAuth 2.0",
   "Prisma ORM",
   "TypeORM",
-
-  // Databases
   "MongoDB",
   "MySQL",
   "PostgreSQL",
   "Firebase",
   "Supabase",
   "Redis",
-
-  // DevOps & Tools
   "Git",
   "GitHub",
   "Docker",
@@ -275,16 +299,12 @@ const skills = [
   "CI/CD",
   "Vercel",
   "Postman",
-
-  // Testing
   "Jest",
   "Vitest",
   "Cypress",
   "Mocha",
   "Supertest",
   "Lighthouse",
-
-  // AI & Real-Time
   "OpenAI API",
   "TensorFlow.js",
   "LLM Integration",
@@ -297,38 +317,34 @@ const skills = [
 
 function SkillsTicker() {
   const [isPaused, setIsPaused] = useState(false);
+
   return (
     <div className="relative mt-12 overflow-hidden border-y border-[#DAD6D8]/70 bg-white/35 py-5 backdrop-blur-sm">
-     <div className="mb-4 text-center text-[15px] font-bold uppercase tracking-[0.35em] text-[#89858B]">
-  Technologies & Tools
-</div>
-
-    <motion.div
-  className="flex w-max items-center gap-5 pr-5"
-  animate={{ x: isPaused ? undefined : ["0%", "-50%"] }}
-  transition={{
-    duration: 95,
-    repeat: Infinity,
-    ease: "linear",
-  }}
-  onHoverStart={() => setIsPaused(true)}
-  onHoverEnd={() => setIsPaused(false)}
->
-          {[...skills, ...skills].map((skill, index) => (
-            <div
-              key={`${skill}-${index}`}
-              className="flex items-center gap-5"
-            >
-              <span className="whitespace-nowrap rounded-full border border-[#E6DFDC] bg-white/75 px-5 py-3 text-sm font-semibold text-[#36343A] shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[#D9794E] hover:text-[#D9794E]">
-                {skill}
-              </span>
-
-              <span className="text-xl text-[#D9794E]">✳</span>
-            </div>
-          ))}
-        </motion.div>
+      <div className="mb-4 text-center text-[15px] font-bold uppercase tracking-[0.35em] text-[#89858B]">
+        Technologies & Tools
       </div>
-   
+
+      <motion.div
+        className="flex w-max items-center gap-5 pr-5"
+        animate={isPaused ? undefined : { x: ["0%", "-50%"] }}
+        transition={{
+          duration: 95,
+          repeat: Infinity,
+          ease: "linear",
+        }}
+        onHoverStart={() => setIsPaused(true)}
+        onHoverEnd={() => setIsPaused(false)}
+      >
+        {[...skills, ...skills].map((skill, index) => (
+          <div key={`${skill}-${index}`} className="flex items-center gap-5">
+            <span className="whitespace-nowrap rounded-full border border-[#E6DFDC] bg-white/75 px-5 py-3 text-sm font-semibold text-[#36343A] shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[#A7A7B0] hover:text-[#555560]">
+              {skill}
+            </span>
+            <span className="text-xl text-[#A7A7B0]">✳</span>
+          </div>
+        ))}
+      </motion.div>
+    </div>
   );
 }
 
@@ -336,6 +352,27 @@ function SkillsTicker() {
 
 export default function Hero() {
   const [sceneReady, setSceneReady] = useState(false);
+  const [isVisible, setIsVisible] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const obs = new IntersectionObserver(
+([entry]) => {
+  setIsVisible(entry.isIntersecting);
+
+  if (entry.isIntersecting) {
+    setSceneReady(false);
+  }
+},
+      { threshold: 0.1 }
+    );
+
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
 
   return (
     <>
@@ -343,24 +380,17 @@ export default function Hero() {
         id="home"
         className="relative overflow-hidden px-6 pb-8 pt-32 md:px-12 lg:px-20"
       >
-        {/* Background glow */}
-        <div className="pointer-events-none absolute right-[8%] top-[15%] h-96 w-96 rounded-full bg-[#E9B69D]/20 blur-[120px]" />
+        <NeuralBackground />
 
-        <div className="relative mx-auto grid min-h-[620px] max-w-7xl items-center gap-8 lg:grid-cols-[1fr_1.1fr]">
+        {/* BACKGROUND GLOW */}
+        <div className="pointer-events-none absolute right-[8%] top-[15%] z-0 h-96 w-96 rounded-full bg-[#D7D7DF]/25 blur-[120px]" />
 
+        <div className="relative z-10 mx-auto grid min-h-[620px] max-w-7xl items-center gap-8 lg:grid-cols-[1fr_1.1fr]">
           {/* LEFT CONTENT */}
           <motion.div
             initial={{ opacity: 0, x: -35 }}
-            animate={
-              sceneReady
-                ? { opacity: 1, x: 0 }
-                : { opacity: 0, x: -35 }
-            }
-            transition={{
-              duration: 1.1,
-delay: 0.1,
-              ease: "easeOut",
-            }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 1.1, delay: 0.1, ease: "easeOut" }}
             className="relative z-10"
           >
             <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-[#E8E3E1] bg-white/70 px-4 py-2 text-sm font-medium text-[#36343A] shadow-sm backdrop-blur-md">
@@ -369,12 +399,12 @@ delay: 0.1,
             </div>
 
             <p className="mb-2 text-3xl font-medium text-[#171717] sm:text-5xl">
-              Hi, I'm
+              Hi, I&apos;m
             </p>
 
-     <h1 className="text-[clamp(2.5rem,8vw,4.5rem)] font-extrabold leading-[1.05] tracking-tight text-[#171717] xl:text-7xl">
-  Muhammad <span className="text-[#D9794E]">Ali.</span>
-</h1>
+            <h1 className="text-[clamp(2.5rem,8vw,4.5rem)] font-extrabold leading-[1.05] tracking-tight text-[#171717] xl:text-7xl">
+              Muhammad <span className="text-[#D9794E]">Ali.</span>
+            </h1>
 
             <div className="mt-6 flex items-center gap-4">
               <h2 className="whitespace-nowrap text-lg font-bold text-[#242329] sm:text-2xl">
@@ -384,14 +414,16 @@ delay: 0.1,
             </div>
 
             <p className="mt-5 max-w-lg text-base leading-8 text-[#55535B] sm:text-lg">
-             I specialize in building scalable, high-performance web applications with modern technologies, creating seamless user experiences through clean architecture and efficient development.
+              I specialize in building scalable, high-performance web
+              applications with modern technologies, creating seamless user
+              experiences through clean architecture and efficient development.
             </p>
 
-            {/* Buttons */}
+            {/* BUTTONS */}
             <div className="mt-8 flex flex-wrap gap-4">
               <a
                 href="#projects"
-               className="group inline-flex items-center gap-3 rounded-full bg-[#171717] px-7 py-4 text-sm font-semibold !text-white shadow-lg transition-all duration-300 hover:-translate-y-1 hover:bg-[#D9794E] hover:shadow-xl"
+                className="group inline-flex items-center gap-3 rounded-full bg-[#171717] px-7 py-4 text-sm font-semibold !text-white shadow-lg transition-all duration-300 hover:-translate-y-1 hover:bg-[#D9794E] hover:shadow-xl"
               >
                 View My Projects
                 <ArrowUpRight
@@ -409,7 +441,7 @@ delay: 0.1,
               </a>
             </div>
 
-            {/* Social links */}
+            {/* SOCIAL LINKS */}
             <div className="mt-8 flex items-center gap-3">
               <a
                 href="https://www.linkedin.com/in/muhammad-ali-1159b7177?"
@@ -449,147 +481,60 @@ delay: 0.1,
 
           {/* RIGHT 3D VISUAL */}
           <motion.div
-            initial={{
-              opacity: 0,
-              scale: 0.88,
-              filter: "blur(18px)",
-            }}
-            animate={
-              sceneReady
-                ? {
-                    opacity: 1,
-                    scale: 1,
-                    filter: "blur(0px)",
-                  }
-                : {
-                    opacity: 0,
-                    scale: 0.88,
-                    filter: "blur(18px)",
-                  }
-            }
-            transition={{
-             duration: 1.1,
-delay: 0.1,
-              ease: "easeOut",
-            }}
+ initial={{ opacity: 0, x: -35 }}
+animate={
+  sceneReady
+    ? { opacity: 1, x: 0 }
+    : { opacity: 0, x: -35 }
+}
+transition={{
+  duration: 2.5,
+  ease: "easeOut",
+}}
             className="relative mx-auto h-[410px] w-full max-w-[570px] sm:h-[530px]"
           >
-            <div className="absolute left-1/2 top-1/2 h-80 w-80 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#E7A889]/20 blur-[90px]" />
+            <div className="absolute left-1/2 top-1/2 h-80 w-80 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#D7D7DF]/20 blur-[90px]" />
 
-            <div className="absolute inset-0">
-              <HeroScene onReady={() => setSceneReady(true)} />
+            <div ref={containerRef} className="absolute inset-0">
+              {isVisible && (
+<HeroScene
+  onReady={() =>
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => setSceneReady(true))
+    )
+  }
+/>
+              )}
             </div>
 
-            {/* Orbiting Technology Cards */}
-            <div className="pointer-events-none absolute inset-0 z-10">
-              {[
-                {
-                  name: "JavaScript",
-                  position: "left-[45%] top-[-3%]",
-                  delay: 0,
-                },
-                {
-                  name: "TypeScript",
-                  position: "right-[2%] top-[24%]",
-                  delay: 0.3,
-                },
-                {
-                  name: "React.js",
-                  position: "right-0 top-[47%]",
-                  delay: 0.6,
-                },
-                {
-                  name: "Next.js",
-                  position: "right-[4%] bottom-[18%]",
-                  delay: 0.9,
-                },
-                {
-                  name: "Node.js",
-                  position: "left-[39%] bottom-[3%]",
-                  delay: 1.2,
-                },
-                {
-                  name: "Express.js",
-                  position: "left-[5%] bottom-[18%]",
-                  delay: 1.5,
-                },
-                {
-                  name: "MongoDB",
-                  position: "left-0 top-[47%]",
-                  delay: 1.8,
-                },
-                {
-                  name: "Tailwind CSS",
-                  position: "left-[1%] top-[24%]",
-                  delay: 2.1,
-                },
-              ].map((tech) => (
-               <motion.span
-  key={tech.name}
-  initial={{ opacity: 0, scale: 0.7 }}
-  animate={{
-    opacity: 1,
-    scale: 1,
-    y: [0, -8, 0],
-    rotate: [0, 2, 0],
-                      }}
-                      transition={{
-  opacity: {
-    duration: 0.7,
-    delay: 1.5 + tech.delay * 0.2,
-  },
-  scale: {
-    duration: 0.7,
-    delay: 1.5 + tech.delay * 0.2,
-  },
-  y: {
-    duration: 4,
-    repeat: Infinity,
-    ease: "easeInOut",
-  },
-  rotate: {
-    duration: 4,
-    repeat: Infinity,
-    ease: "easeInOut",
-  },
-}}
-                  className={`pointer-events-auto absolute ${tech.position} whitespace-nowrap rounded-xl border border-white/80 bg-white/70 px-3 py-2 text-xs font-semibold text-[#25232A] shadow-lg backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-[#D9794E] hover:text-[#D9794E]`}
-                >
-                  {tech.name}
-                </motion.span>
-              ))}
-            </div>
+            {/* TECHNOLOGY CARDS AS NEURAL NETWORK NODES */}
+            <TechNetwork />
 
-            {/* Handwritten message */}
+            {/* HANDWRITTEN MESSAGE */}
             <motion.div
               animate={{ y: [0, -7, 0], rotate: [0, 1, 0] }}
               whileHover={{ scale: 1.08, rotate: -2 }}
-              transition={{
-                duration: 5,
-                repeat: Infinity,
-                ease: "easeInOut",
-              }}
-              className="absolute top-0 left-[525px] z-20 w-[220px] text-center"
+              transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
+              className="absolute top-0 left-[525px] z-20 hidden w-[220px] text-center xl:block"
             >
               <p className="rotate-[-5deg] text-lg font-medium italic leading-7 text-[#333039] transition-colors duration-300 hover:text-[#D9794E]">
-                Let's build something amazing together
+                Let&apos;s build something amazing together
               </p>
               <div className="ml-5 mt-2 h-5 w-28 rotate-[-8deg] rounded-[50%] border-b border-[#D9794E]" />
             </motion.div>
           </motion.div>
         </div>
 
-        {/* Scroll hint */}
+        {/* SCROLL HINT */}
         <a
           href="#about"
-          className="mx-auto mt-5 hidden w-fit items-center gap-2 text-xs text-[#77747A] transition hover:text-[#D9794E] md:flex"
+          className="relative z-10 mx-auto mt-5 hidden w-fit items-center gap-2 text-xs text-[#77747A] transition hover:text-[#D9794E] md:flex"
         >
           <ArrowDown size={15} />
           Scroll to explore
         </a>
       </section>
 
-      {/* Moving skills slider */}
       <SkillsTicker />
     </>
   );

@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame } from "@react-three/fiber";
 import {
@@ -9,27 +8,23 @@ import {
   Environment,
   ContactShadows,
   RoundedBox,
-  Sphere,
+  Line,
 } from "@react-three/drei";
-import { motion } from "motion/react";
+
+import {
+  motion,
+  useInView,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+} from "motion/react";
 import {
   Building2,
   BrainCircuit,
   Workflow,
   Code2,
   Globe,
-  Server,
-  Database,
-  ShieldCheck,
-  Cpu,
-  MessageCircle,
-  CreditCard,
-  Activity,
 } from "lucide-react";
-
-type Layer = {
-  name: string;
-};
 
 type ExperienceItem = {
   number: string;
@@ -167,21 +162,82 @@ const darkMetal = new THREE.MeshStandardMaterial({
   roughness: 0.25,
 });
 
+type Vec3 = [number, number, number];
+
+// ------------------------------------
+// NEURAL SIGNAL (travels along a line inside any 3D scene)
+// ------------------------------------
+
+function SignalPulse({
+  from,
+  to,
+  speed = 0.4,
+  offset = 0,
+  size = 0.045,
+}: {
+  from: Vec3;
+  to: Vec3;
+  speed?: number;
+  offset?: number;
+  size?: number;
+}) {
+  const reduce = useReducedMotion();
+  const ref = useRef<THREE.Mesh>(null);
+  const progress = useRef(offset);
+  const a = useMemo(() => new THREE.Vector3(...from), [from]);
+  const b = useMemo(() => new THREE.Vector3(...to), [to]);
+
+  useFrame((_, delta) => {
+    const mesh = ref.current;
+    if (!mesh || reduce) return;
+
+    progress.current = (progress.current + delta * speed) % 1;
+    mesh.position.lerpVectors(a, b, progress.current);
+    mesh.scale.setScalar(Math.sin(Math.PI * progress.current));
+  });
+
+  if (reduce) return null;
+
+  return (
+    <mesh ref={ref}>
+      <sphereGeometry args={[size, 12, 12]} />
+      <meshBasicMaterial color="#3A3A44" toneMapped={false} />
+    </mesh>
+  );
+}
+
+function NeuralLine({ from, to }: { from: Vec3; to: Vec3 }) {
+  return (
+    <>
+      <Line
+        points={[from, to]}
+        color="#8E8E9A"
+        lineWidth={1}
+        transparent
+        opacity={0.55}
+      />
+      <SignalPulse from={from} to={to} speed={0.35} size={0.04} />
+    </>
+  );
+}
+
 // ------------------------------------
 // 01. ANALYTICA — AI NEURAL NETWORK
 // ------------------------------------
 
+const ORIGIN: Vec3 = [0, 0, 0];
+
+const NN_NODES: Vec3[] = [
+  [-1.3, 0.9, 0],
+  [0, 1.3, 0.2],
+  [1.3, 0.8, 0],
+  [-1.3, -0.8, 0],
+  [1.3, -0.9, 0],
+  [0, -1.3, 0.2],
+];
+
 function NeuralNetwork() {
   const group = useRef<THREE.Group>(null);
-
-  const nodes: [number, number, number][] = [
-    [-1.3, 0.9, 0],
-    [0, 1.3, 0.2],
-    [1.3, 0.8, 0],
-    [-1.3, -0.8, 0],
-    [1.3, -0.9, 0],
-    [0, -1.3, 0.2],
-  ];
 
   useFrame((_, delta) => {
     if (group.current) {
@@ -210,7 +266,7 @@ function NeuralNetwork() {
       </Float>
 
       {/* Neural Connections */}
-      {nodes.map((pos, i) => {
+      {NN_NODES.map((pos, i) => {
         const direction = new THREE.Vector3(...pos);
 
         return (
@@ -228,6 +284,14 @@ function NeuralNetwork() {
               <primitive object={orange} attach="material" />
             </mesh>
 
+            {/* Signal travelling from the core to this node */}
+            <SignalPulse
+              from={ORIGIN}
+              to={pos}
+              speed={0.32}
+              offset={i * 0.17}
+            />
+
             <Float speed={1.5 + i * 0.2} floatIntensity={0.3}>
               <mesh position={pos}>
                 <icosahedronGeometry args={[0.19, 1]} />
@@ -240,6 +304,12 @@ function NeuralNetwork() {
           </group>
         );
       })}
+
+      {/* Neural links between neighbouring nodes */}
+      <NeuralLine from={NN_NODES[0]} to={NN_NODES[1]} />
+      <NeuralLine from={NN_NODES[1]} to={NN_NODES[2]} />
+      <NeuralLine from={NN_NODES[3]} to={NN_NODES[5]} />
+      <NeuralLine from={NN_NODES[5]} to={NN_NODES[4]} />
 
       {/* AI Scan Ring */}
       <mesh rotation={[Math.PI / 2, 0, 0]}>
@@ -254,6 +324,26 @@ function NeuralNetwork() {
 // 02. SENARIOS — CHATBOT WORKFLOW
 // ------------------------------------
 
+const BUBBLE_POSITIONS: Vec3[] = [
+  [-1.35, 0.85, 0],
+  [1.35, 0.85, 0],
+  [-1.35, -0.85, 0],
+  [1.35, -0.85, 0],
+];
+
+// the same axis as each connecting cylinder below, so signals follow the lines
+const CHAT_LINKS: [Vec3, Vec3][] = BUBBLE_POSITIONS.map((pos, i) => {
+  const theta = i % 2 === 0 ? -0.5 : 0.5;
+  const dx = -Math.sin(theta) * 0.75;
+  const dy = Math.cos(theta) * 0.75;
+  const mx = pos[0] * 0.5;
+  const my = pos[1] * 0.5;
+  return [
+    [mx - dx, my - dy, 0],
+    [mx + dx, my + dy, 0],
+  ];
+});
+
 function ChatbotWorkflow() {
   const group = useRef<THREE.Group>(null);
 
@@ -262,13 +352,6 @@ function ChatbotWorkflow() {
       group.current.rotation.y += delta * 0.09;
     }
   });
-
-  const bubblePositions: [number, number, number][] = [
-    [-1.35, 0.85, 0],
-    [1.35, 0.85, 0],
-    [-1.35, -0.85, 0],
-    [1.35, -0.85, 0],
-  ];
 
   return (
     <group ref={group}>
@@ -301,7 +384,7 @@ function ChatbotWorkflow() {
       </Float>
 
       {/* Chatbot Workflow Nodes */}
-      {bubblePositions.map((pos, i) => (
+      {BUBBLE_POSITIONS.map((pos, i) => (
         <group key={i}>
           <mesh
             position={[pos[0] * 0.5, pos[1] * 0.5, 0]}
@@ -310,6 +393,14 @@ function ChatbotWorkflow() {
             <cylinderGeometry args={[0.012, 0.012, 1.5, 8]} />
             <primitive object={orange} attach="material" />
           </mesh>
+
+          {/* Signal along the workflow line */}
+          <SignalPulse
+            from={CHAT_LINKS[i][0]}
+            to={CHAT_LINKS[i][1]}
+            speed={0.3}
+            offset={i * 0.25}
+          />
 
           <Float speed={1.8 + i * 0.3} floatIntensity={0.3}>
             <group position={pos}>
@@ -332,10 +423,7 @@ function ChatbotWorkflow() {
 
       {/* Voice Waveform */}
       {Array.from({ length: 9 }).map((_, i) => (
-        <mesh
-          key={i}
-          position={[-0.8 + i * 0.2, -1.65, 0]}
-        >
+        <mesh key={i} position={[-0.8 + i * 0.2, -1.65, 0]}>
           <boxGeometry args={[0.055, 0.2 + Math.sin(i) * 0.12, 0.06]} />
           <primitive object={orange} attach="material" />
         </mesh>
@@ -347,6 +435,16 @@ function ChatbotWorkflow() {
 // ------------------------------------
 // 03. METTLE SOL — FULL STACK SYSTEM
 // ------------------------------------
+
+const FS_DATA_LINES: [Vec3, Vec3][] = [
+  [[-0.6, 0.1, 0], [0.6, 0.1, 0]],
+  [[-0.55, -0.8, 0], [0.55, -0.8, 0]],
+];
+
+const FS_NEURAL_LINES: [Vec3, Vec3][] = [
+  [[-0.4, 0.55, 0], [-1.1, -0.35, 0]],
+  [[0.4, 0.55, 0], [1.1, -0.1, 0]],
+];
 
 function FullStackArchitecture() {
   const group = useRef<THREE.Group>(null);
@@ -374,7 +472,10 @@ function FullStackArchitecture() {
           {[-0.35, 0, 0.35].map((y, i) => (
             <mesh key={i} position={[-0.35, y, 0.09]}>
               <boxGeometry args={[0.85 - i * 0.12, 0.045, 0.015]} />
-              <primitive object={i === 0 ? orange : darkMetal} attach="material" />
+              <primitive
+                object={i === 0 ? orange : darkMetal}
+                attach="material"
+              />
             </mesh>
           ))}
         </group>
@@ -425,6 +526,16 @@ function FullStackArchitecture() {
         <cylinderGeometry args={[0.018, 0.018, 1.1, 8]} />
         <primitive object={orange} attach="material" />
       </mesh>
+
+      {/* Neural signals on the data lines */}
+      {FS_DATA_LINES.map(([a, b], i) => (
+        <SignalPulse key={i} from={a} to={b} speed={0.35} offset={i * 0.4} />
+      ))}
+
+      {/* Neural lines: display to server and database */}
+      {FS_NEURAL_LINES.map(([a, b], i) => (
+        <NeuralLine key={i} from={a} to={b} />
+      ))}
     </group>
   );
 }
@@ -432,6 +543,11 @@ function FullStackArchitecture() {
 // ------------------------------------
 // 04. COMPUTAN — API SECURITY SYSTEM
 // ------------------------------------
+
+const API_LINKS: [Vec3, Vec3][] = [
+  [[-0.85, 0.3, 0], [-1.85, 0.3, 0]],
+  [[0.85, 0.3, 0], [1.85, 0.3, 0]],
+];
 
 function ApiSecurityArchitecture() {
   const group = useRef<THREE.Group>(null);
@@ -511,6 +627,14 @@ function ApiSecurityArchitecture() {
           </mesh>
         </group>
       </Float>
+
+      {/* Neural signals on the API connections */}
+      {API_LINKS.map(([a, b], i) => (
+        <SignalPulse key={i} from={a} to={b} speed={0.35} offset={i * 0.5} />
+      ))}
+
+      {/* Neural line: shield to database */}
+      <NeuralLine from={[0, -0.45, 0]} to={[0, -0.95, 0]} />
     </group>
   );
 }
@@ -521,8 +645,7 @@ function ApiSecurityArchitecture() {
 
 function ExperienceVisual({ index }: { index: number }) {
   return (
-    <div className="relative h-[390px] overflow-hidden rounded-[30px] border border-[#E5E0DE] bg-gradient-to-br from-[#F0EEED] via-[#F9F7F6] to-[#E5E2E7] shadow-sm transition-all duration-500 hover:rounded-[36px] hover:border-[#D9794E] hover:shadow-[0_15px_45px_rgba(217,121,78,0.17)]">
-
+    <div className="relative h-[390px] overflow-hidden rounded-[30px] border border-[#E5E0DE] bg-gradient-to-br from-[#F0EEED] via-[#F9F7F6] to-[#E5E2E7] shadow-sm transition-all duration-500 hover:rounded-[36px] hover:border-[#8E8E9A] hover:shadow-[0_15px_45px_rgba(58,58,68,0.15)]">
       <div className="absolute left-7 top-7 z-10">
         <p className="text-[10px] font-bold uppercase tracking-[3px] text-[#D9794E]">
           Technical Architecture
@@ -542,17 +665,10 @@ function ExperienceVisual({ index }: { index: number }) {
         0{index + 1}
       </span>
 
-      <Canvas
-        camera={{ position: [0, 0, 5.5], fov: 42 }}
-        dpr={[1, 1.5]}
-      >
+      <Canvas camera={{ position: [0, 0, 5.5], fov: 42 }} dpr={[1, 1.5]}>
         <ambientLight intensity={1.4} />
         <directionalLight position={[3, 4, 5]} intensity={2.5} />
-        <pointLight
-          position={[-3, 2, 3]}
-          color="#D9794E"
-          intensity={25}
-        />
+        <pointLight position={[-3, 2, 3]} color="#D9794E" intensity={25} />
 
         <Environment preset="city" />
 
@@ -590,13 +706,161 @@ function ExperienceVisual({ index }: { index: number }) {
 }
 
 // ------------------------------------
+// ONE TIMELINE ROW (NEURAL NODE + BRANCH)
+// ------------------------------------
+
+function ExperienceRow({
+  item,
+  index,
+}: {
+  item: ExperienceItem;
+  index: number;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const lit = useInView(ref, { once: true, margin: "0px 0px -45% 0px" });
+  const reduce = useReducedMotion();
+  const Icon = item.icon;
+  const reversed = index % 2 !== 0;
+
+  return (
+    <motion.div
+      ref={ref}
+      initial={{ opacity: 0, y: 45 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.15 }}
+      transition={{ duration: 0.7 }}
+      className="relative grid grid-cols-1 items-center gap-10 lg:grid-cols-2 lg:gap-24"
+    >
+      {/* Neural branch from the node to the card */}
+      <div
+        aria-hidden="true"
+        className={`absolute top-1/2 z-10 hidden h-[2px] w-12 -translate-y-1/2 transition-colors duration-700 lg:block ${
+          reversed ? "left-1/2" : "right-1/2"
+        } ${lit ? "bg-[#3A3A44]" : "bg-[#D5D3DB]"}`}
+      >
+        {lit && !reduce && (
+          <motion.span
+            className="absolute top-1/2 -ml-1 h-2 w-2 -translate-y-1/2 rounded-full bg-[#3A3A44] shadow-[0_0_8px_#3A3A44]"
+            initial={{ opacity: 0 }}
+            animate={{
+              left: reversed ? ["0%", "100%"] : ["100%", "0%"],
+              opacity: [0, 1, 1, 0],
+            }}
+            transition={{
+              duration: 1.6,
+              repeat: Infinity,
+              repeatDelay: 1.4,
+              ease: "easeInOut",
+            }}
+          />
+        )}
+      </div>
+
+      {/* Timeline Node */}
+      <div
+        className={`absolute left-1/2 top-1/2 z-20 hidden h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-[5px] border-[#F7F5F5] text-xs font-bold text-white transition-all duration-700 lg:flex ${
+          lit
+            ? "bg-[#3A3A44] shadow-[0_0_0_5px_rgba(58,58,68,0.15)]"
+            : "bg-[#A7A7B0] shadow-none"
+        }`}
+      >
+        {lit && !reduce && (
+          <motion.span
+            aria-hidden="true"
+            className="absolute inset-[-5px] rounded-full border border-[#3A3A44]"
+            initial={{ opacity: 0, scale: 1 }}
+            animate={{ opacity: [0.5, 0], scale: [1, 1.7] }}
+            transition={{ duration: 2, repeat: Infinity, ease: "easeOut" }}
+          />
+        )}
+        {item.number}
+      </div>
+
+      {/* Experience Information */}
+      <div className={reversed ? "lg:order-2" : "lg:order-1"}>
+        <div className="rounded-[28px] border border-[#E8E3E1] bg-white/75 p-7 shadow-sm transition-all duration-500 hover:rounded-[34px] hover:border-[#8E8E9A] hover:shadow-[0_15px_40px_rgba(58,58,68,0.13)] md:p-9">
+          <div className="mb-6 flex items-center justify-between gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F8E8DF] text-[#D9794E]">
+              <Icon size={23} />
+            </div>
+
+            <span className="rounded-full bg-[#F8E8DF] px-4 py-2 text-xs font-bold text-[#C66C43]">
+              {item.period}
+            </span>
+          </div>
+
+          <h3 className="text-2xl font-extrabold text-[#171717]">
+            {item.company}
+          </h3>
+
+          <h4 className="mt-2 text-lg font-semibold text-[#D9794E]">
+            {item.role}
+          </h4>
+
+          <p className="mt-2 flex items-center gap-2 text-sm text-[#89848B]">
+            <Globe size={14} />
+            {item.location}
+          </p>
+
+          <ul className="mt-7 space-y-3">
+            {item.description.map((point, i) => (
+              <li
+                key={i}
+                className="flex gap-3 text-sm leading-7 text-[#77727A]"
+              >
+                <span className="mt-[10px] h-1.5 w-1.5 shrink-0 rounded-full bg-[#D9794E]" />
+                {point}
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-7 border-t border-[#ECE8E6] pt-6">
+            <p className="mb-4 text-xs font-bold uppercase tracking-[2px] text-[#99939A]">
+              Technologies & Tools
+            </p>
+
+            <div className="flex flex-wrap gap-2">
+              {item.technologies.map((tech) => (
+                <span
+                  key={tech}
+                  className="rounded-full border border-[#E8E3E1] bg-[#F8F7F6] px-3 py-2 text-xs font-medium text-[#68636B] transition-all duration-300 hover:border-[#D9794E] hover:bg-[#FCEDE5] hover:text-[#C66C43]"
+                >
+                  {tech}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Different 3D Visual for Every Company */}
+      <div className={reversed ? "lg:order-1" : "lg:order-2"}>
+        <ExperienceVisual index={index} />
+      </div>
+    </motion.div>
+  );
+}
+
+// ------------------------------------
 // MAIN EXPERIENCE SECTION
 // ------------------------------------
 
 export default function Experience() {
+  const timelineRef = useRef<HTMLDivElement>(null);
+  const reduce = useReducedMotion();
+
+  const { scrollYProgress } = useScroll({
+    target: timelineRef,
+    offset: ["start 65%", "end 60%"],
+  });
+  const smooth = useSpring(scrollYProgress, {
+    stiffness: 120,
+    damping: 30,
+    mass: 0.3,
+  });
+
   return (
     <section id="experience" className="container pt-12 pb-24">
-
       {/* Heading */}
       <motion.div
         initial={{ opacity: 0, y: 25 }}
@@ -610,8 +874,7 @@ export default function Experience() {
         </span>
 
         <h2 className="mt-4 text-4xl font-extrabold tracking-tight text-[#171717] md:text-5xl">
-          Professional{" "}
-          <span className="text-[#D9794E]">Experience</span>
+          Professional <span className="text-[#D9794E]">Experience</span>
         </h2>
 
         <p className="mx-auto mt-5 max-w-2xl text-base leading-8 text-[#77727A]">
@@ -621,93 +884,24 @@ export default function Experience() {
       </motion.div>
 
       {/* Timeline */}
-      <div className="relative space-y-24">
+      <div ref={timelineRef} className="relative space-y-24">
+        {/* Neural spine: base line + line that fills while scrolling */}
+        <div
+          aria-hidden="true"
+          className="absolute bottom-0 left-1/2 top-0 hidden w-[2px] -translate-x-1/2 bg-[#DAD6D8]/70 lg:block"
+        />
+        <motion.div
+          aria-hidden="true"
+          style={{
+            scaleY: reduce ? 1 : smooth,
+            transformOrigin: "top",
+          }}
+          className="absolute bottom-0 left-1/2 top-0 hidden w-[2px] -translate-x-1/2 bg-gradient-to-b from-[#3A3A44] to-[#8E8E9A] lg:block"
+        />
 
-        <div className="absolute bottom-0 left-1/2 top-0 hidden w-px -translate-x-1/2 bg-gradient-to-b from-[#D9794E] via-[#D9D3D2] to-transparent lg:block" />
-
-        {experiences.map((item, index) => {
-          const Icon = item.icon;
-          const reversed = index % 2 !== 0;
-
-          return (
-            <motion.div
-              key={item.number}
-              initial={{ opacity: 0, y: 45 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.15 }}
-              transition={{ duration: 0.7 }}
-              className="relative grid grid-cols-1 items-center gap-10 lg:grid-cols-2 lg:gap-16"
-            >
-              {/* Timeline Dot */}
-              <div className="absolute left-1/2 top-1/2 z-20 hidden h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-[5px] border-[#F7F5F5] bg-[#D9794E] text-xs font-bold text-white shadow-[0_0_0_5px_rgba(217,121,78,0.12)] lg:flex">
-                {item.number}
-              </div>
-
-              {/* Experience Information */}
-              <div className={reversed ? "lg:order-2" : "lg:order-1"}>
-                <div className="rounded-[28px] border border-[#E8E3E1] bg-white/75 p-7 shadow-sm transition-all duration-500 hover:rounded-[34px] hover:border-[#D9794E] hover:shadow-[0_15px_40px_rgba(217,121,78,0.14)] md:p-9">
-
-                  <div className="mb-6 flex items-center justify-between gap-3">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F8E8DF] text-[#D9794E]">
-                      <Icon size={23} />
-                    </div>
-
-                    <span className="rounded-full bg-[#F8E8DF] px-4 py-2 text-xs font-bold text-[#C66C43]">
-                      {item.period}
-                    </span>
-                  </div>
-
-                  <h3 className="text-2xl font-extrabold text-[#171717]">
-                    {item.company}
-                  </h3>
-
-                  <h4 className="mt-2 text-lg font-semibold text-[#D9794E]">
-                    {item.role}
-                  </h4>
-
-                  <p className="mt-2 flex items-center gap-2 text-sm text-[#89848B]">
-                    <Globe size={14} />
-                    {item.location}
-                  </p>
-
-                  <ul className="mt-7 space-y-3">
-                    {item.description.map((point, i) => (
-                      <li
-                        key={i}
-                        className="flex gap-3 text-sm leading-7 text-[#77727A]"
-                      >
-                        <span className="mt-[10px] h-1.5 w-1.5 shrink-0 rounded-full bg-[#D9794E]" />
-                        {point}
-                      </li>
-                    ))}
-                  </ul>
-
-                  <div className="mt-7 border-t border-[#ECE8E6] pt-6">
-                    <p className="mb-4 text-xs font-bold uppercase tracking-[2px] text-[#99939A]">
-                      Technologies & Tools
-                    </p>
-
-                    <div className="flex flex-wrap gap-2">
-                      {item.technologies.map((tech) => (
-                        <span
-                          key={tech}
-                          className="rounded-full border border-[#E8E3E1] bg-[#F8F7F6] px-3 py-2 text-xs font-medium text-[#68636B] transition-all duration-300 hover:border-[#D9794E] hover:bg-[#FCEDE5] hover:text-[#C66C43]"
-                        >
-                          {tech}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Different 3D Visual for Every Company */}
-              <div className={reversed ? "lg:order-1" : "lg:order-2"}>
-                <ExperienceVisual index={index} />
-              </div>
-            </motion.div>
-          );
-        })}
+        {experiences.map((item, index) => (
+          <ExperienceRow key={item.number} item={item} index={index} />
+        ))}
       </div>
     </section>
   );

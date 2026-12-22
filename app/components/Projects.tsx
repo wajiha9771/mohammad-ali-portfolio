@@ -1,7 +1,7 @@
-
 "use client";
 
-import { motion } from "motion/react";
+import { useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import {
   ArrowUpRight,
   Camera,
@@ -105,7 +105,96 @@ const projects = [
   },
 ];
 
+/* ---------------- MINI NEURAL NETWORK (CARD HEADER) ---------------- */
+
+// positions inside a 240 x 144 box; the project icon sits in the centre
+const netNodes: [number, number][] = [
+  [22, 28],
+  [58, 60],
+  [28, 112],
+  [120, 18],
+  [218, 26],
+  [182, 72],
+  [212, 114],
+];
+
+const CENTER: [number, number] = [120, 72];
+
+const netLinks: [[number, number], [number, number]][] = [
+  [netNodes[0], netNodes[1]],
+  [netNodes[1], netNodes[2]],
+  [netNodes[0], netNodes[3]],
+  [netNodes[3], netNodes[4]],
+  [netNodes[4], netNodes[5]],
+  [netNodes[5], netNodes[6]],
+  [netNodes[1], CENTER],
+  [netNodes[5], CENTER],
+  [netNodes[3], CENTER],
+];
+
+function ProjectNetwork({
+  active,
+  mirrored,
+  reduce,
+}: {
+  active: boolean;
+  mirrored: boolean;
+  reduce: boolean;
+}) {
+  return (
+    <svg
+      viewBox="0 0 240 144"
+      preserveAspectRatio="xMidYMid slice"
+      className="absolute inset-0 h-full w-full"
+      style={{ transform: mirrored ? "scaleX(-1)" : undefined }}
+      aria-hidden="true"
+    >
+      {netLinks.map(([a, b], i) => (
+        <line
+          key={i}
+          x1={a[0]}
+          y1={a[1]}
+          x2={b[0]}
+          y2={b[1]}
+          stroke="#8E8E9A"
+          strokeWidth={active ? 1.6 : 1}
+          opacity={active ? 0.9 : 0.4}
+          style={{ transition: "all 0.4s" }}
+        />
+      ))}
+
+      {netNodes.map(([x, y], i) => (
+        <circle
+          key={i}
+          cx={x}
+          cy={y}
+          r={active ? 5 : 3.5}
+          fill={active ? "#3A3A44" : "#B8B8C2"}
+          style={{ transition: "all 0.4s" }}
+        />
+      ))}
+
+      {/* signals travelling along the links while the card is hovered */}
+      {active &&
+        !reduce &&
+        netLinks.map(([a, b], i) => (
+          <circle key={`p-${i}`} r="3" fill="#3A3A44">
+            <animateMotion
+              dur={`${1.6 + (i % 3) * 0.4}s`}
+              begin={`${i * 0.2}s`}
+              repeatCount="indefinite"
+              path={`M ${a[0]} ${a[1]} L ${b[0]} ${b[1]}`}
+            />
+          </circle>
+        ))}
+    </svg>
+  );
+}
+
 export default function Projects() {
+  const reduce = useReducedMotion() ?? false;
+  const [hovered, setHovered] = useState<string | null>(null);
+
   return (
     <section id="projects" className="container pt-12 pb-20">
       {/* Section Heading */}
@@ -135,6 +224,7 @@ export default function Projects() {
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
         {projects.map((project, index) => {
           const Icon = project.icon;
+          const active = hovered === project.number;
 
           return (
             <motion.article
@@ -148,27 +238,59 @@ export default function Projects() {
                 ease: "easeOut",
               }}
               whileHover={{ y: -6 }}
-              className="group flex h-full flex-col overflow-hidden rounded-[24px] border border-[#E8E3E1] bg-white/75 shadow-sm transition-all duration-500 hover:rounded-[30px] hover:border-[#D9794E] hover:shadow-[0_12px_30px_rgba(217,121,78,0.15)]"
+              onHoverStart={() => setHovered(project.number)}
+              onHoverEnd={() => setHovered(null)}
+              className="group relative flex h-full flex-col overflow-hidden rounded-[24px] border border-[#E8E3E1] bg-white/75 shadow-sm transition-all duration-500 hover:rounded-[30px] hover:border-[#8E8E9A] hover:shadow-[0_12px_30px_rgba(58,58,68,0.15)]"
             >
+              {/* Silver signal running around the card edge */}
+              {active && !reduce && (
+                <svg
+                  className="pointer-events-none absolute inset-0 z-20 h-full w-full"
+                  aria-hidden="true"
+                >
+                  <motion.rect
+                    x="1.5"
+                    y="1.5"
+                    rx="28"
+                    ry="28"
+                    fill="none"
+                    stroke="#8E8E9A"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    pathLength={100}
+                    strokeDasharray="14 86"
+                    style={{
+                      width: "calc(100% - 3px)",
+                      height: "calc(100% - 3px)",
+                    }}
+                    initial={{ strokeDashoffset: 0 }}
+                    animate={{ strokeDashoffset: -100 }}
+                    transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
+                  />
+                </svg>
+              )}
+
               {/* Project Visual */}
               <div className="relative flex h-36 shrink-0 items-center justify-center overflow-hidden bg-gradient-to-br from-[#F4D9C9] via-[#E8E5E9] to-[#D6D5DE]">
-                <span className="absolute left-4 top-4 text-[10px] font-bold tracking-wider text-[#777777]">
+                <ProjectNetwork
+                  active={active}
+                  mirrored={index % 2 === 1}
+                  reduce={reduce}
+                />
+
+                <span className="absolute left-4 top-4 z-10 text-[10px] font-bold tracking-wider text-[#777777]">
                   PROJECT {project.number}
                 </span>
 
-                <span className="absolute right-3 top-3 rounded-full border border-white/70 bg-white/50 px-2 py-1 text-[9px] font-semibold text-[#777777] backdrop-blur-md">
+                <span className="absolute right-3 top-3 z-10 rounded-full border border-white/70 bg-white/50 px-2 py-1 text-[9px] font-semibold text-[#777777] backdrop-blur-md">
                   {project.featured ? "FEATURED" : "PROJECT"}
                 </span>
 
-                <div className="absolute h-28 w-28 rounded-full bg-[#D9794E]/20 blur-2xl transition-all duration-700 group-hover:scale-150" />
-
-                <motion.div
-                  className="relative flex h-16 w-16 items-center justify-center rounded-[20px] border border-white/80 bg-white/60 text-[#D9794E] shadow-lg backdrop-blur-md transition-all duration-500 group-hover:scale-110 group-hover:rotate-3"
-                >
+                <motion.div className="relative z-10 flex h-16 w-16 items-center justify-center rounded-[20px] border border-white/80 bg-white/70 text-[#D9794E] shadow-lg backdrop-blur-md transition-all duration-500 group-hover:scale-110 group-hover:rotate-3">
                   <Icon size={32} strokeWidth={1.4} />
                 </motion.div>
 
-                <span className="absolute bottom-3 right-4 text-3xl font-black text-white/50">
+                <span className="absolute bottom-3 right-4 z-10 text-3xl font-black text-white/50">
                   {project.number}
                 </span>
               </div>

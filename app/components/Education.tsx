@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame } from "@react-three/fiber";
 import {
@@ -10,7 +9,7 @@ import {
   Float,
   RoundedBox,
 } from "@react-three/drei";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import {
   GraduationCap,
   BookOpen,
@@ -18,6 +17,157 @@ import {
   Code2,
   Sparkles,
 } from "lucide-react";
+
+/* ---------------- NEURAL PARTICLE RING ---------------- */
+
+type Vec3 = [number, number, number];
+
+// same 14 particles as before (same positions, sizes and colours)
+const PARTICLES = Array.from({ length: 14 }, (_, i) => {
+  const angle = (i / 14) * Math.PI * 2;
+  const radius = 2.5 + (i % 3) * 0.2;
+
+  return {
+    base: [
+      Math.cos(angle) * radius,
+      Math.sin(angle) * radius * 0.65,
+      (i % 3) * 0.3 - 0.3,
+    ] as Vec3,
+    size: i % 3 === 0 ? 0.055 : 0.035,
+    color: i % 2 === 0 ? "#D9794E" : "#C4C5CC",
+    speed: 1 + (i % 3) * 0.4,
+  };
+});
+
+// neighbouring particles are linked, plus a few cross links
+const PAIRS: [number, number][] = [];
+for (let i = 0; i < PARTICLES.length; i++) {
+  PAIRS.push([i, (i + 1) % PARTICLES.length]);
+  if (i % 3 === 0) PAIRS.push([i, (i + 4) % PARTICLES.length]);
+}
+
+function NeuralParticles() {
+  const reduce = useReducedMotion();
+  const count = PARTICLES.length;
+
+  const meshes = useRef<(THREE.Mesh | null)[]>([]);
+  const mats = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
+  const pulses = useRef<(THREE.Mesh | null)[]>([]);
+  const lineGeo = useRef<THREE.BufferGeometry>(null);
+
+  const positions = useMemo(
+    () => new Float32Array(PAIRS.length * 6),
+    []
+  );
+  const current = useMemo(
+    () => PARTICLES.map((p) => new THREE.Vector3(...p.base)),
+    []
+  );
+
+  useFrame((state) => {
+    const t = state.clock.elapsedTime;
+
+    // gentle floating, like before, but computed here so the lines follow
+    PARTICLES.forEach((p, i) => {
+      const v = current[i];
+
+      if (reduce) {
+        v.set(...p.base);
+      } else {
+        v.set(
+          p.base[0] + Math.sin(t * p.speed + i) * 0.08,
+          p.base[1] + Math.cos(t * p.speed * 1.1 + i * 1.7) * 0.12,
+          p.base[2] + Math.sin(t * p.speed * 0.8 + i * 0.5) * 0.06
+        );
+      }
+
+      meshes.current[i]?.position.copy(v);
+    });
+
+    PAIRS.forEach(([a, b], k) => {
+      const va = current[a];
+      const vb = current[b];
+      positions.set([va.x, va.y, va.z, vb.x, vb.y, vb.z], k * 6);
+    });
+
+    const attr = lineGeo.current?.getAttribute("position");
+    if (attr) attr.needsUpdate = true;
+
+    if (reduce) return;
+
+    // two signals travel around the ring and light the particles in order
+    const head = (t * 1.4) % count;
+
+    pulses.current.forEach((pulse, i) => {
+      if (!pulse) return;
+      const h = (head + i * (count / 2)) % count;
+      const from = Math.floor(h);
+      const to = (from + 1) % count;
+      pulse.position.lerpVectors(current[from], current[to], h - from);
+    });
+
+    meshes.current.forEach((mesh, k) => {
+      const d1 = (head - k + count) % count;
+      const d2 = (head + count / 2 - k + count) % count;
+      const glow = Math.exp(-Math.min(d1, d2) * 1.4);
+      mesh?.scale.setScalar(1 + glow * 0.9);
+
+      const mat = mats.current[k];
+      if (mat) mat.emissiveIntensity = glow * 1.2;
+    });
+  });
+
+  return (
+    <group>
+      <lineSegments frustumCulled={false}>
+        <bufferGeometry ref={lineGeo}>
+          <bufferAttribute
+            attach="attributes-position"
+            args={[positions, 3]}
+          />
+        </bufferGeometry>
+        <lineBasicMaterial color="#8E8E9A" transparent opacity={0.45} />
+      </lineSegments>
+
+      {PARTICLES.map((p, i) => (
+        <mesh
+          key={i}
+          position={p.base}
+          ref={(m) => {
+            meshes.current[i] = m;
+          }}
+        >
+          <sphereGeometry args={[p.size, 16, 16]} />
+          <meshStandardMaterial
+            ref={(m) => {
+              mats.current[i] = m;
+            }}
+            color={p.color}
+            metalness={0.85}
+            roughness={0.2}
+            emissive="#FFFFFF"
+            emissiveIntensity={0}
+          />
+        </mesh>
+      ))}
+
+      {!reduce &&
+        [0, 1].map((i) => (
+          <mesh
+            key={`pulse-${i}`}
+            ref={(m) => {
+              pulses.current[i] = m;
+            }}
+          >
+            <sphereGeometry args={[0.03, 12, 12]} />
+            <meshBasicMaterial color="#3A3A44" toneMapped={false} />
+          </mesh>
+        ))}
+    </group>
+  );
+}
+
+/* ---------------- 3D GRADUATION CAP ---------------- */
 
 function GraduationCap3D() {
   const capRef = useRef<THREE.Group>(null);
@@ -119,11 +269,7 @@ function GraduationCap3D() {
           />
         </mesh>
 
-        <mesh
-          ref={tasselRef}
-          position={[0.58, 0.05, 0.35]}
-          castShadow
-        >
+        <mesh ref={tasselRef} position={[0.58, 0.05, 0.35]} castShadow>
           <sphereGeometry args={[0.09, 20, 20]} />
           <meshStandardMaterial
             color="#D9794E"
@@ -135,10 +281,7 @@ function GraduationCap3D() {
 
       {/* Floating Books */}
       <Float speed={1.8} rotationIntensity={0.3} floatIntensity={0.5}>
-        <group
-          position={[-1.65, -0.8, 0.1]}
-          rotation={[0.2, 0.3, -0.3]}
-        >
+        <group position={[-1.65, -0.8, 0.1]} rotation={[0.2, 0.3, -0.3]}>
           <RoundedBox args={[0.65, 0.12, 0.85]} radius={0.04}>
             <meshStandardMaterial
               color="#D9794E"
@@ -149,19 +292,13 @@ function GraduationCap3D() {
 
           <mesh position={[0, 0.075, 0]}>
             <boxGeometry args={[0.59, 0.035, 0.78]} />
-            <meshStandardMaterial
-              color="#F4EDE8"
-              roughness={0.8}
-            />
+            <meshStandardMaterial color="#F4EDE8" roughness={0.8} />
           </mesh>
         </group>
       </Float>
 
       <Float speed={1.5} rotationIntensity={0.4} floatIntensity={0.6}>
-        <group
-          position={[1.55, -0.9, 0.2]}
-          rotation={[0.2, -0.4, 0.25]}
-        >
+        <group position={[1.55, -0.9, 0.2]} rotation={[0.2, -0.4, 0.25]}>
           <RoundedBox args={[0.65, 0.12, 0.85]} radius={0.04}>
             <meshStandardMaterial
               color="#8D909A"
@@ -172,49 +309,13 @@ function GraduationCap3D() {
 
           <mesh position={[0, 0.075, 0]}>
             <boxGeometry args={[0.59, 0.035, 0.78]} />
-            <meshStandardMaterial
-              color="#F5F1EF"
-              roughness={0.8}
-            />
+            <meshStandardMaterial color="#F5F1EF" roughness={0.8} />
           </mesh>
         </group>
       </Float>
 
-      {/* Floating Metallic Particles */}
-      {Array.from({ length: 14 }).map((_, i) => {
-        const angle = (i / 14) * Math.PI * 2;
-        const radius = 2.5 + (i % 3) * 0.2;
-
-        return (
-          <Float
-            key={i}
-            speed={1 + (i % 3) * 0.4}
-            floatIntensity={0.5}
-          >
-            <mesh
-              position={[
-                Math.cos(angle) * radius,
-                Math.sin(angle) * radius * 0.65,
-                (i % 3) * 0.3 - 0.3,
-              ]}
-            >
-              <sphereGeometry
-                args={[
-                  i % 3 === 0 ? 0.055 : 0.035,
-                  16,
-                  16,
-                ]}
-              />
-
-              <meshStandardMaterial
-                color={i % 2 === 0 ? "#D9794E" : "#C4C5CC"}
-                metalness={0.85}
-                roughness={0.2}
-              />
-            </mesh>
-          </Float>
-        );
-      })}
+      {/* Floating metallic particles, now linked as a neural network */}
+      <NeuralParticles />
     </group>
   );
 }
@@ -224,23 +325,11 @@ function EducationScene() {
     <>
       <ambientLight intensity={1.2} />
 
-      <directionalLight
-        position={[4, 5, 5]}
-        intensity={2}
-        color="#FFFFFF"
-      />
+      <directionalLight position={[4, 5, 5]} intensity={2} color="#FFFFFF" />
 
-      <pointLight
-        position={[-3, 2, 3]}
-        intensity={35}
-        color="#D9794E"
-      />
+      <pointLight position={[-3, 2, 3]} intensity={35} color="#D9794E" />
 
-      <pointLight
-        position={[3, -2, 2]}
-        intensity={20}
-        color="#D7D8E0"
-      />
+      <pointLight position={[3, -2, 2]} intensity={20} color="#D7D8E0" />
 
       <GraduationCap3D />
 
@@ -257,10 +346,12 @@ function EducationScene() {
 }
 
 export default function Education() {
+  const reduce = useReducedMotion();
+
   return (
     <section
       id="education"
-    className="container overflow-hidden pt-6 pb-16"
+      className="container overflow-hidden pt-6 pb-16"
     >
       {/* Section Heading */}
       <motion.div
@@ -286,7 +377,6 @@ export default function Education() {
 
       {/* Main Layout */}
       <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-10">
-
         {/* LEFT: Education Details */}
         <motion.div
           initial={{ opacity: 0, x: -45 }}
@@ -298,7 +388,6 @@ export default function Education() {
           <div className="absolute -right-16 -top-16 h-52 w-52 rounded-full bg-[#D9794E]/10 blur-[75px]" />
 
           <div className="relative z-10">
-
             {/* Qualification Header */}
             <div className="mb-7 flex items-center justify-between">
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#EBD5CA] bg-[#F4D9C9]/60 text-[#D9794E]">
@@ -336,26 +425,20 @@ export default function Education() {
 
             {/* Academic Highlights */}
             <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-2xl border border-[#E8E3E1] bg-[#F9F7F6] p-4 transition-all duration-300 hover:-translate-y-1 hover:border-[#D9794E]/50">
-                <BookOpen
-                  className="mb-3 text-[#D9794E]"
-                  size={21}
-                />
+              <div className="rounded-2xl border border-[#E8E3E1] bg-[#F9F7F6] p-4 transition-all duration-300 hover:-translate-y-1 hover:border-[#8E8E9A]">
+                <BookOpen className="mb-3 text-[#D9794E]" size={21} />
 
                 <p className="text-xs font-bold text-[#252525]">
                   Information Technology
                 </p>
 
                 <p className="mt-1 text-[10px] text-[#888888]">
-                  Master's Degree
+                  Master&apos;s Degree
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-[#E8E3E1] bg-[#F9F7F6] p-4 transition-all duration-300 hover:-translate-y-1 hover:border-[#D9794E]/50">
-                <Award
-                  className="mb-3 text-[#D9794E]"
-                  size={21}
-                />
+              <div className="rounded-2xl border border-[#E8E3E1] bg-[#F9F7F6] p-4 transition-all duration-300 hover:-translate-y-1 hover:border-[#8E8E9A]">
+                <Award className="mb-3 text-[#D9794E]" size={21} />
 
                 <p className="text-xs font-bold text-[#252525]">
                   2016 – 2018
@@ -367,8 +450,53 @@ export default function Education() {
               </div>
             </div>
 
+            {/* Neural link: degree -> training */}
+            <div
+              aria-hidden="true"
+              className="relative mx-auto mt-5 h-7 w-[2px] bg-[#C4C4CC]/70"
+            >
+              <span className="absolute -top-1 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full bg-[#8E8E9A]" />
+
+              {!reduce && (
+                <motion.span
+                  className="absolute left-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#3A3A44] shadow-[0_0_8px_#3A3A44]"
+                  initial={{ top: "0%", opacity: 0 }}
+                  animate={{
+                    top: ["0%", "100%"],
+                    opacity: [0, 1, 1, 0],
+                  }}
+                  transition={{
+                    duration: 1.8,
+                    repeat: Infinity,
+                    repeatDelay: 1.2,
+                    ease: "easeInOut",
+                  }}
+                />
+              )}
+            </div>
+
             {/* Professional Training */}
-            <div className="mt-6 rounded-2xl border border-[#EBD5CA] bg-[#F4D9C9]/30 p-4 transition-all duration-300 hover:border-[#D9794E]/60">
+            <motion.div
+              initial={{ boxShadow: "0 0 0 0 rgba(58,58,68,0)" }}
+              animate={
+                reduce
+                  ? undefined
+                  : {
+                      boxShadow: [
+                        "0 0 0 0 rgba(58,58,68,0)",
+                        "0 0 0 0 rgba(58,58,68,0)",
+                        "0 0 0 6px rgba(58,58,68,0.2)",
+                        "0 0 0 0 rgba(58,58,68,0)",
+                      ],
+                    }
+              }
+              transition={{
+                duration: 3,
+                times: [0, 0.6, 0.68, 1],
+                repeat: Infinity,
+              }}
+              className="mt-1 rounded-2xl border border-[#EBD5CA] bg-[#F4D9C9]/30 p-4 transition-colors duration-300 hover:border-[#8E8E9A]"
+            >
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#D9794E] shadow-sm">
                   <Code2 size={20} />
@@ -384,8 +512,7 @@ export default function Education() {
                   </p>
                 </div>
               </div>
-            </div>
-
+            </motion.div>
           </div>
         </motion.div>
 

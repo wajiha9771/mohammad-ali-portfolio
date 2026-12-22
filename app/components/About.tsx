@@ -1,9 +1,8 @@
-
 "use client";
 
 import { motion } from "motion/react";
+import Image from "next/image";
 import { Code2, Palette, Lightbulb, Rocket } from "lucide-react";
-
 
 const features = [
   {
@@ -32,12 +31,10 @@ const features = [
   },
 ];
 
-
 export default function About() {
   return (
-   <section id="about" className="container pt-16 pb-8">
+    <section id="about" className="container pt-16 pb-8">
       <div className="grid items-center gap-14 md:grid-cols-2">
-
         {/* Image Reveal */}
         <motion.div
           className="relative"
@@ -54,9 +51,11 @@ export default function About() {
           <div className="absolute -left-5 -top-5 h-32 w-32 rounded-full bg-[#D9794E]/20 blur-3xl" />
 
           <div className="relative overflow-hidden rounded-[35px] border border-white/70 bg-[#E5E4EB] p-3 shadow-xl">
-            <img
+            <Image
               src="https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=900"
               alt="Developer workspace"
+              width={900}
+              height={600}
               className="h-[420px] w-full rounded-[28px] object-cover"
             />
           </div>
@@ -86,10 +85,9 @@ export default function About() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.8, delay: 0.4 }}
-           className="whitespace-nowrap text-3xl font-bold leading-tight md:text-4xl lg:text-5xl"
+            className="whitespace-nowrap text-3xl font-bold leading-tight md:text-4xl lg:text-5xl"
           >
-            Turning Ideas Into{" "}
-            <span className="accent-text">Reality</span>
+            Turning Ideas Into <span className="accent-text">Reality</span>
           </motion.h2>
 
           {/* Description */}
@@ -100,14 +98,14 @@ export default function About() {
             transition={{ duration: 0.8, delay: 0.55 }}
             className="mt-6 text-base leading-8 text-[#666666]"
           >
-            I'm Muhammad Ali, a Full Stack and MERN Stack Developer
+            I&apos;m Muhammad Ali, a Full Stack and MERN Stack Developer
             specializing in building scalable, high-performance web
             applications. With experience across frontend and backend
-            development, I work with React, Next.js, Node.js, Express.js
-            and MongoDB to create reliable digital solutions. My work
-            includes RESTful APIs, real-time systems, AI integrations
-            and database optimization. I focus on writing maintainable
-            code and delivering efficient, user-focused applications.
+            development, I work with React, Next.js, Node.js, Express.js and
+            MongoDB to create reliable digital solutions. My work includes
+            RESTful APIs, real-time systems, AI integrations and database
+            optimization. I focus on writing maintainable code and delivering
+            efficient, user-focused applications.
           </motion.p>
 
           {/* Feature Cards */}
@@ -134,15 +132,13 @@ export default function About() {
                     y: -7,
                     transition: { duration: 0.3 },
                   }}
-className="rounded-2xl border border-[#E8E3E1] bg-white/75 p-5 shadow-sm transition-all duration-500 hover:rounded-[25px] hover:border-[#D9794E] hover:shadow-[0_12px_35px_rgba(217,121,78,0.18)]"
+                  className="rounded-2xl border border-[#E8E3E1] bg-white/75 p-5 shadow-sm transition-all duration-500 hover:rounded-[25px] hover:border-[#D9794E] hover:shadow-[0_12px_35px_rgba(217,121,78,0.18)]"
                 >
                   <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-[#F4D9C9]/60 text-[#D9794E]">
                     <Icon size={23} />
                   </div>
 
-                  <h3 className="font-bold text-[#111111]">
-                    {feature.title}
-                  </h3>
+                  <h3 className="font-bold text-[#111111]">{feature.title}</h3>
 
                   <p className="mt-2 text-sm leading-6 text-[#666666]">
                     {feature.description}
